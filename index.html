@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="uk" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Таймер | OdesaFoodCourt Challenge</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        stone: { 850: '#1c1917', 950: '#0c0a09' },
+                        phase: { 
+                            1: '#3b82f6', // Синя (Старт)
+                            2: '#ef4444', // Червона (Пекельна кухня)
+                            3: '#eab308', // Жовта (Пітчинг)
+                            4: '#10b981'  // Зелена (Фінал)
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Спеціальні стилі для таймера (CSS-неон) */
+        .neon-glow-1 { box-shadow: 0 0 60px rgba(59, 130, 246, 0.4); }
+        .neon-glow-2 { box-shadow: 0 0 80px rgba(239, 68, 68, 0.6); }
+        .neon-glow-3 { box-shadow: 0 0 60px rgba(234, 179, 8, 0.5); }
+        .neon-glow-4 { box-shadow: 0 0 60px rgba(16, 185, 129, 0.4); }
+        
+        .pulse-fast { animation: pulseFast 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        @keyframes pulseFast { 0%, 100% { opacity: 1; } 50% { opacity: .6; } }
+        
+        body { background-color: #0c0a09; /* stone-950 */ }
+    </style>
+</head>
+<body class="text-stone-200 font-sans antialiased min-h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-white">
+
+    <!-- Хедер з брендингом -->
+    <header class="p-6 flex justify-between items-center border-b border-stone-800 bg-stone-900/50">
+        <div class="flex items-center">
+            <span class="text-3xl mr-3">⚓</span>
+            <h1 class="font-bold text-2xl tracking-tight text-emerald-500">OdesaFoodCourt</h1>
+        </div>
+        <div class="px-4 py-1.5 rounded-full border border-stone-700 bg-stone-800 text-stone-400 text-xs font-bold tracking-widest uppercase shadow-inner">
+            Live Kitchen Dashboard
+        </div>
+    </header>
+
+    <!-- Головна зона Таймера -->
+    <main class="flex-grow flex items-center justify-center p-4 sm:p-8">
+        <div class="w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-center">
+            
+            <!-- Ліва колонка: Круговий годинник (CSS Conic Gradient) -->
+            <div class="flex justify-center relative">
+                <!-- Світіння під годинником -->
+                <div id="timer-glow" class="absolute inset-0 rounded-full opacity-0 transition-all duration-1000 scale-90"></div>
+                
+                <div class="relative w-80 h-80 sm:w-96 sm:h-96 lg:w-[28rem] lg:h-[28rem] rounded-full bg-stone-900 flex items-center justify-center shadow-[0_0_80px_rgba(0,0,0,0.6)] z-10 border border-stone-800">
+                    
+                    <!-- Фоновий трек з кольоровими зонами -->
+                    <!-- Синя: 0-11.1%, Червона: 11.1-55.5%, Жовта: 55.5-77.7%, Зелена: 77.7-100% -->
+                    <div class="absolute inset-0 rounded-full opacity-40" 
+                         style="background: conic-gradient(#3b82f6 0% 11.11%, #ef4444 11.11% 55.55%, #eab308 55.55% 77.77%, #10b981 77.77% 100%);">
+                    </div>
+                    
+                    <!-- Маска, що відкриває трек по мірі проходження часу -->
+                    <div id="timer-mask" class="absolute inset-0 rounded-full" 
+                         style="background: conic-gradient(transparent 0%, #0c0a09 0%);">
+                    </div>
+                    
+                    <!-- Внутрішнє коло з цифрами -->
+                    <div id="timer-inner-ring" class="absolute inset-5 rounded-full bg-stone-950 flex flex-col items-center justify-center z-20 border-4 border-stone-800 transition-colors duration-1000 shadow-inner">
+                        <span id="timer-display" class="text-7xl sm:text-8xl lg:text-9xl font-black font-mono text-white tracking-tighter drop-shadow-lg">45:00</span>
+                        <span id="timer-phase-badge" class="mt-4 px-6 py-2 rounded-full text-sm font-bold tracking-widest uppercase bg-stone-800 text-stone-400 border border-stone-700 transition-colors duration-1000">
+                            Очікування
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Права колонка: Панель завдань та вайбу -->
+            <div class="flex flex-col h-full justify-center space-y-8">
+                
+                <header>
+                    <h2 class="text-4xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight uppercase leading-none drop-shadow-md">
+                        Challenge
+                    </h2>
+                    <p class="text-stone-400 text-lg mt-2 font-medium">Стежте за часом та інструкціями на екрані.</p>
+                </header>
+                
+                <!-- Інфо-панель -->
+                <div class="bg-stone-900 border border-stone-800 rounded-[2rem] p-8 shadow-2xl relative overflow-hidden">
+                    <!-- Декоративна лінія збоку -->
+                    <div id="task-accent-line" class="absolute left-0 top-0 bottom-0 w-3 bg-stone-700 transition-colors duration-1000"></div>
+                    
+                    <h3 id="task-title" class="text-3xl sm:text-4xl font-bold text-white mb-6 transition-colors duration-500 pl-4">Підготовка до старту</h3>
+                    
+                    <div class="mb-8 pl-4">
+                        <p class="text-sm text-stone-500 uppercase tracking-widest mb-3 font-bold">Поточне завдання:</p>
+                        <p id="task-desc" class="text-xl sm:text-2xl text-stone-300 leading-snug font-medium">Очікуйте команди викладача.</p>
+                    </div>
+                    
+                    <div class="bg-stone-950 p-5 rounded-2xl border border-stone-800 pl-6 ml-4">
+                        <p class="text-sm text-stone-500 uppercase tracking-widest mb-2 font-bold">Вайб етапу:</p>
+                        <p id="task-vibe" class="text-lg text-stone-400 italic">«Всі на місцях!»</p>
+                    </div>
+                </div>
+
+                <!-- Пульт керування (для вчителя) -->
+                <div class="bg-stone-900/50 p-4 rounded-3xl border border-stone-800/50 backdrop-blur-sm">
+                    <div class="flex flex-wrap gap-3 justify-center lg:justify-start">
+                        <button id="btn-timer-toggle" onclick="toggleTimer()" class="flex-grow sm:flex-grow-0 px-8 py-5 bg-white text-stone-950 rounded-2xl font-black text-lg uppercase tracking-widest hover:bg-stone-200 hover:scale-[1.02] active:scale-95 transition-all shadow-[0_0_20px_rgba(255,255,255,0.1)]">
+                            ▶ Старт
+                        </button>
+                        <button onclick="adjustTimer(-60)" class="px-6 py-5 bg-stone-800 text-stone-300 rounded-2xl font-bold text-lg hover:bg-stone-700 active:scale-95 transition-all tooltip" title="Відняти 1 хвилину">
+                            ➖ 1хв
+                        </button>
+                        <button onclick="adjustTimer(60)" class="px-6 py-5 bg-stone-800 text-stone-300 rounded-2xl font-bold text-lg hover:bg-stone-700 active:scale-95 transition-all tooltip" title="Додати 1 хвилину">
+                            ➕ 1хв
+                        </button>
+                        <button onclick="resetTimer()" class="px-6 py-5 bg-red-950/40 text-red-500 border border-red-900/50 rounded-2xl font-bold text-lg hover:bg-red-900/60 active:scale-95 transition-all">
+                            ⏹ Скинути
+                        </button>
+                    </div>
+                    
+                    <!-- Опція звуку -->
+                    <div class="mt-5 flex items-center justify-center lg:justify-start space-x-3 px-4">
+                        <input type="checkbox" id="sound-toggle" class="w-5 h-5 accent-emerald-500 cursor-pointer" checked>
+                        <label for="sound-toggle" class="text-base text-stone-400 cursor-pointer font-medium hover:text-stone-300 transition-colors">Звуковий сигнал при зміні зон (Дзинь!)</label>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <footer class="p-4 text-center border-t border-stone-900/50">
+        <p class="text-xs text-stone-600 font-bold uppercase tracking-widest">Проєкт "Здорова Одеса" © 2026</p>
+    </footer>
+
+    <script>
+        // === ЛОГІКА ТАЙМЕРА РЕАЛІТІ-ШОУ ===
+        let timerInterval = null;
+        let elapsedSeconds = 0;
+        const TOTAL_SECONDS = 45 * 60; // 45 хвилин
+        let currentPhaseIndex = -1; // -1: не почато
+
+        const phases = [
+            { 
+                endSec: 5 * 60, // 0-5 хв
+                colorClass: 'phase-1', hex: '#3b82f6', glowClass: 'neon-glow-1',
+                title: "Синя зона: Старт та установка",
+                task: "Розподіл ролей (Шеф, Технолог, Маркетолог, Логіст) та отримання чіткої установки.",
+                vibe: "«Спокій перед штормом. Прочитайте ТЗ уважно!»",
+                pulse: false
+            },
+            { 
+                endSec: 25 * 60, // 5-25 хв
+                colorClass: 'phase-2', hex: '#ef4444', glowClass: 'neon-glow-2',
+                title: "Червона зона: Пекельна кухня",
+                task: "Активне приготування страв. Дотримуйтесь технологій та тримайте робоче місце в чистоті!",
+                vibe: "«Це виглядає як Привоз чи як елітний ресторан? Час пішов!»",
+                pulse: true // Анімація пульсу
+            },
+            { 
+                endSec: 35 * 60, // 25-35 хв
+                colorClass: 'phase-3', hex: '#eab308', glowClass: 'neon-glow-3',
+                title: "Жовта зона: Пітчинг та продаж",
+                task: "Презентація: Назва закладу → Страва → «Фішка» → Ціна. Лише 1 хвилина на команду!",
+                vibe: "«Світло софітів! Максимальна концентрація. Продайте свій продукт.»",
+                pulse: false
+            },
+            { 
+                endSec: 45 * 60, // 35-45 хв
+                colorClass: 'phase-4', hex: '#10b981', glowClass: 'neon-glow-4',
+                title: "Зелена зона: Вердикт та Фінал",
+                task: "Робота експертів. Оцінки за смак, вигляд та командну роботу. Прибирання місця (+1 бал).",
+                vibe: "«Зупинити роботу! Час дегустації та роздачі нагород.»",
+                pulse: false
+            }
+        ];
+
+        function formatTime(secs) {
+            let remaining = TOTAL_SECONDS - secs;
+            if(remaining < 0) remaining = 0;
+            let m = Math.floor(remaining / 60).toString().padStart(2, '0');
+            let s = (remaining % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function toggleTimer() {
+            const btn = document.getElementById('btn-timer-toggle');
+            if(timerInterval) {
+                // Пауза
+                clearInterval(timerInterval);
+                timerInterval = null;
+                btn.innerHTML = "▶ Продовжити";
+                btn.classList.replace('bg-stone-700', 'bg-white');
+                btn.classList.replace('text-white', 'text-stone-950');
+                document.getElementById('timer-inner-ring').classList.remove('pulse-fast');
+            } else {
+                // Старт/Продовження
+                timerInterval = setInterval(updateTimerTick, 1000);
+                btn.innerHTML = "⏸ Пауза";
+                btn.classList.replace('bg-white', 'bg-stone-700');
+                btn.classList.replace('text-stone-950', 'text-white');
+                
+                if(currentPhaseIndex !== -1 && phases[currentPhaseIndex].pulse) {
+                    document.getElementById('timer-inner-ring').classList.add('pulse-fast');
+                }
+                updateTimerDisplay();
+            }
+        }
+
+        function adjustTimer(secsToAdd) {
+            elapsedSeconds -= secsToAdd; // Мінус, бо ми контролюємо час, що пройшов (elapsed)
+            if(elapsedSeconds < 0) elapsedSeconds = 0;
+            if(elapsedSeconds > TOTAL_SECONDS) elapsedSeconds = TOTAL_SECONDS;
+            updateTimerDisplay();
+        }
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            elapsedSeconds = 0;
+            currentPhaseIndex = -1;
+            
+            const btn = document.getElementById('btn-timer-toggle');
+            btn.innerHTML = "▶ Старт";
+            btn.classList.remove('bg-stone-700', 'text-white');
+            btn.classList.add('bg-white', 'text-stone-950');
+            
+            // Скидання UI до початкового стану
+            document.getElementById('timer-mask').style.background = `conic-gradient(transparent 0%, #0c0a09 0%)`;
+            document.getElementById('timer-inner-ring').className = "absolute inset-5 rounded-full bg-stone-950 flex flex-col items-center justify-center z-20 border-4 border-stone-800 transition-colors duration-1000 shadow-inner";
+            document.getElementById('timer-display').innerText = "45:00";
+            document.getElementById('timer-phase-badge').innerText = "Очікування";
+            document.getElementById('timer-phase-badge').className = "mt-4 px-6 py-2 rounded-full text-sm font-bold tracking-widest uppercase bg-stone-800 text-stone-400 border border-stone-700 transition-colors duration-1000";
+            document.getElementById('task-title').innerText = "Підготовка до старту";
+            document.getElementById('task-title').style.color = "white";
+            document.getElementById('task-desc').innerText = "Очікуйте команди викладача.";
+            document.getElementById('task-vibe').innerText = "«Всі на місцях!»";
+            document.getElementById('task-accent-line').className = "absolute left-0 top-0 bottom-0 w-3 bg-stone-700 transition-colors duration-1000";
+            document.getElementById('timer-glow').className = "absolute inset-0 rounded-full opacity-0 transition-all duration-1000 scale-90";
+        }
+
+        function updateTimerTick() {
+            if(elapsedSeconds >= TOTAL_SECONDS) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+                const btn = document.getElementById('btn-timer-toggle');
+                btn.innerHTML = "🏁 Завершено";
+                document.getElementById('timer-display').innerText = "00:00";
+                document.getElementById('timer-inner-ring').classList.remove('pulse-fast');
+                return;
+            }
+            elapsedSeconds++;
+            updateTimerDisplay();
+        }
+
+        function updateTimerDisplay() {
+            document.getElementById('timer-display').innerText = formatTime(elapsedSeconds);
+            
+            // Оновлення маски для кругового прогресу (0c0a09 це колір stone-950)
+            const pct = (elapsedSeconds / TOTAL_SECONDS) * 100;
+            document.getElementById('timer-mask').style.background = `conic-gradient(transparent 0% ${pct}%, #0c0a09 ${pct}% 100%)`;
+
+            // Визначення поточної фази
+            let newPhaseIndex = phases.findIndex(p => elapsedSeconds < p.endSec);
+            if(newPhaseIndex === -1 && elapsedSeconds >= TOTAL_SECONDS) newPhaseIndex = 3;
+
+            if(newPhaseIndex !== currentPhaseIndex && newPhaseIndex !== -1) {
+                currentPhaseIndex = newPhaseIndex;
+                applyPhaseUI(phases[currentPhaseIndex]);
+                
+                // Звуковий сигнал при зміні фази (якщо ввімкнено)
+                if(document.getElementById('sound-toggle').checked && elapsedSeconds > 0) {
+                    playPhaseBeep();
+                }
+            }
+        }
+
+        function applyPhaseUI(phase) {
+            // Тексти
+            document.getElementById('task-title').innerText = phase.title;
+            document.getElementById('task-title').style.color = phase.hex;
+            document.getElementById('task-desc').innerText = phase.task;
+            document.getElementById('task-vibe').innerText = phase.vibe;
+            
+            // Кільце
+            const innerRing = document.getElementById('timer-inner-ring');
+            innerRing.style.borderColor = phase.hex;
+            
+            if(phase.pulse && timerInterval) innerRing.classList.add('pulse-fast');
+            else innerRing.classList.remove('pulse-fast');
+
+            // Бейдж
+            const badge = document.getElementById('timer-phase-badge');
+            badge.innerText = phase.title.split(':')[0]; // Наприклад: "Червона зона"
+            badge.style.color = phase.hex;
+            badge.style.borderColor = phase.hex;
+            badge.style.backgroundColor = phase.hex + '22'; // Прозорість
+
+            // Акцентна лінія
+            document.getElementById('task-accent-line').style.backgroundColor = phase.hex;
+
+            // Неонове світіння
+            const glow = document.getElementById('timer-glow');
+            glow.className = `absolute inset-0 rounded-full opacity-70 transition-all duration-1000 scale-105 ${phase.glowClass}`;
+        }
+
+        // Синтезатор для звуку "Дзинь" (Web Audio API)
+        function playPhaseBeep() {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                const ctx = new AudioContext();
+                
+                const osc1 = ctx.createOscillator();
+                const osc2 = ctx.createOscillator();
+                const gainNode = ctx.createGain();
+                
+                osc1.type = 'triangle';
+                osc2.type = 'sine';
+                
+                // Ресторанний акорд
+                osc1.frequency.setValueAtTime(523.25, ctx.currentTime); // C5
+                osc2.frequency.setValueAtTime(659.25, ctx.currentTime); // E5
+                
+                gainNode.gain.setValueAtTime(0, ctx.currentTime);
+                gainNode.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 0.1);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 2.0);
+                
+                osc1.connect(gainNode);
+                osc2.connect(gainNode);
+                gainNode.connect(ctx.destination);
+                
+                osc1.start();
+                osc2.start();
+                osc1.stop(ctx.currentTime + 2.0);
+                osc2.stop(ctx.currentTime + 2.0);
+            } catch(e) { console.warn("Audio Context не підтримується або заблоковано браузером", e); }
+        }
+
+        // Початкова ініціалізація
+        window.onload = resetTimer;
+    </script>
+</body>
+</html>
